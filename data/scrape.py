@@ -171,12 +171,12 @@ def main():
                 print(f"[{n_requests} req] {sitemap} -> not XML, skipped")
                 continue
             # A child's <lastmod> is when it last changed, not how old its links are,
-            # so only a date in its name is used to skip it. Video sitemaps only hold
-            # /video/<id> links, which have no headline words.
+            # so only a date in its name is used to skip it. Fox video sitemaps only hold
+            # /video/<id> links with no headline words; NBC video links do have them.
             children = [loc for kind, loc, _ in entries if kind == "index"]
             queue.extend(
                 c for c in children
-                if in_range(month_of(c), args.start, args.end) and "video" not in c and page_ok(c, args.max_page)
+                if in_range(month_of(c), args.start, args.end) and not (args.site == "fox" and "video" in c) and page_ok(c, args.max_page)
             )
             candidates, why, months = [], Counter(), []
             for kind, loc, lastmod in entries:
