@@ -3,9 +3,9 @@
 We only read sitemap XML files (lists of article URLs), never the article pages,
 so the number of requests stays small. The script
   1. reads robots.txt, takes the 'Sitemap:' entries and respects Disallow rules,
-  2. walks sitemap indexes (children in shuffled order, so links come from many
-     time periods), skipping child sitemaps whose name has a date outside
-     [--start, --end], and keeps at most --per-sitemap links from each sitemap,
+  2. walks sitemap indexes in random order (so links come from many time
+     periods), skipping video sitemaps and child sitemaps whose name has a date
+     outside [--start, --end], and keeps at most --per-sitemap links from each,
   3. waits --delay seconds (plus a little jitter) between ALL requests and backs
      off on errors / HTTP 429,
   4. drops links whose headline is empty after the leaderboard cleaning rule
@@ -35,7 +35,7 @@ import urllib.error
 import urllib.request
 import urllib.robotparser
 import xml.etree.ElementTree as ET
-from collections import Counter, deque
+from collections import Counter
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -143,47 +143,66 @@ def main():
         robots = urllib.robotparser.RobotFileParser()
         robots_txt = fetch(base + "/robots.txt", args.delay, log)
         robots.parse((robots_txt or b"").decode("utf-8", "replace").splitlines())
-        queue = deque(robots.site_maps() or [base + "/sitemap.xml"])
+        queue = list(robots.site_maps() or [base + "/sitemap.xml"])
         print(f"start sitemaps: {list(queue)}")
 
         n_requests, n_new = 0, 0
         while queue and n_new < args.max_urls and n_requests < args.max_requests:
-            sitemap = queue.popleft()
+            # Random order mixes the sitemaps listed in robots.txt with the ones from indexes.
+            sitemap = queue.pop(rng.randrange(len(queue)))
             if sitemap in done_maps or not robots.can_fetch(USER_AGENT, sitemap):
                 continue
             body = fetch(sitemap, args.delay, log)
             n_requests += 1
             if body is None:
+                print(f"[{n_requests} req] {sitemap} -> request failed, see log")
                 continue
             try:
                 entries = list(parse_sitemap(body))
             except ET.ParseError:
-                print(f"  not XML, skipped: {sitemap}")
+                print(f"[{n_requests} req] {sitemap} -> not XML, skipped")
                 continue
-            children = [loc for kind, loc, _ in entries if kind == "index"]
-            rng.shuffle(children)
             # A child's <lastmod> is when it last changed, not how old its links are,
-            # so only a date in its name is used to skip it.
-            queue.extend(c for c in children if in_range(month_of(c), args.start, args.end))
-            kept = 0
+            # so only a date in its name is used to skip it. Video sitemaps only hold
+            # /video/<id> links, which have no headline words.
+            children = [loc for kind, loc, _ in entries if kind == "index"]
+            queue.extend(c for c in children if in_range(month_of(c), args.start, args.end) and "video" not in c)
+            kept, why, months = 0, Counter(), []
             for kind, loc, lastmod in entries:
-                if kind == "index" or kept >= args.per_sitemap:
+                if kind == "index":
                     continue
                 parsed = urlparse(loc)
-                if host not in parsed.netloc or SKIP_PATH.search(parsed.path) or loc in seen_urls:
-                    continue
-                if not has_headline(parsed.path) or not in_range(month_of(lastmod), args.start, args.end):
-                    continue
-                writer.writerow([loc, lastmod, sitemap])
-                seen_urls.add(loc)
-                kept += 1
-                n_new += 1
+                month = month_of(lastmod)
+                if month:
+                    months.append(month)
+                if host not in parsed.netloc:
+                    why["other site"] += 1
+                elif SKIP_PATH.search(parsed.path):
+                    why["listing page"] += 1
+                elif loc in seen_urls:
+                    why["already saved"] += 1
+                elif not has_headline(parsed.path):
+                    why["no headline"] += 1
+                elif not in_range(month, args.start, args.end):
+                    why["date out of range"] += 1
+                elif kept >= args.per_sitemap:
+                    why["over --per-sitemap"] += 1
+                else:
+                    writer.writerow([loc, lastmod, sitemap])
+                    seen_urls.add(loc)
+                    kept += 1
+                    n_new += 1
             if not children:
                 fd.write(sitemap + "\n")
                 done_maps.add(sitemap)
             fo.flush()
             fd.flush()
-            print(f"[{n_requests} req] {sitemap} -> total new urls {n_new}, queue {len(queue)}")
+            info = f"{len(children)} sitemaps listed" if children else f"{len(entries)} links, kept {kept}"
+            if months:
+                info += f", dates {min(months)}..{max(months)}"
+            if why:
+                info += " | skipped: " + ", ".join(f"{k} {v}" for k, v in why.most_common())
+            print(f"[{n_requests} req] {sitemap} -> {info} | total {n_new}, queue {len(queue)}")
 
     print(f"done: {n_new} new URLs in {n_requests} requests -> {out}")
     with open(out) as f:
