@@ -22,3 +22,25 @@ python data/analysis.py
 - 60 条标题只有 ≤ 2 个词（如 `calendar`、`slideshow`）。
 - Fox 标题更长：平均 10.7 个词，NBC 为 7.7 个。
 - 773 条 `/video/` 链接全部来自 NBC。两家的栏目分布差别很大（NBC：select、now、nightly-news、slideshow；Fox：us、media、entertainment、live-news）。测试时栏目会被去掉，但爬取新数据时最好让栏目构成与原数据大致接近。
+
+---
+
+# 爬取新链接
+
+```
+python data/scrape.py --site fox --max-requests 5    # 先试跑：只发 5 个请求，看能不能拿到链接
+python data/scrape.py --site fox --start 2023-01 --end 2025-12 --max-urls 10000
+python data/scrape.py --site nbc --start 2023-01 --end 2025-12 --max-urls 10000
+```
+
+只需要 Python 标准库，不用装额外的包。输出在 `data/scraped/`：
+- `fox_urls.csv` / `nbc_urls.csv`：爬到的完整 URL，以及 sitemap 给出的日期 `lastmod` 和来源 sitemap。
+- `*.log`：每一次请求的时间、地址和状态码，写报告时用来统计请求次数和日期范围。
+
+参数：`--start` / `--end` 控制保留的月份范围；`--delay` 是请求间隔（默认 1.5 秒）；`--max-urls` / `--max-requests` 是上限。中断后重新运行同一条命令，会从上次的位置继续。
+
+## 爬虫说明（写报告用）
+- 只读取 `robots.txt` 和其中列出的 XML sitemap，不访问文章页面；遵守 `Disallow` 规则。
+- 每次请求间隔 1.5 秒并加随机抖动；遇到错误或 HTTP 429 时指数退避重试。
+- 日期不在范围内的 sitemap 和链接会被跳过；标签页、作者页、栏目页会被过滤掉。
+- 去重和与 `url_train.csv` 合并是下一步，这个脚本只负责收集链接。
