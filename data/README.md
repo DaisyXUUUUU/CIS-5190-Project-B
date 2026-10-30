@@ -48,3 +48,19 @@ python data/scrape.py --site nbc
 - 日期不在范围内的 sitemap 和链接会被跳过；标签页、作者页、栏目页会被过滤掉。
 - 按测试规则清洗后标题为空的链接（如 Fox 的 `/video/6312345678`）会被丢掉；Fox 的视频 sitemap 整个跳过。NBC 的视频链接带标题词（原数据里有 773 条），所以保留。
 - 去重和与 `url_train.csv` 合并是下一步，这个脚本只负责收集链接。
+
+---
+
+# 新数据画像 + 合并去重 + 最终数据画像
+
+`data/merge_and_profile.ipynb`，在第一格里改好路径后从头运行即可（需要 pandas、numpy、matplotlib）：
+- `URL_TRAIN`：`url_train.csv` 的路径
+- `SCRAPED`：`scraped/fox_urls.csv`、`scraped/nbc_urls.csv` 的路径
+- `OUT`：最终数据集保存位置，默认 `train_full.csv`
+
+内容分三部分：
+1. **新数据画像**：各来源条数、标题长度、短标题和视频数量、栏目分布、按月分布、最有区分度的词。
+2. **合并去重**：`url_train.csv` 全部保留、顺序不变；新数据依次去掉非 Fox/NBC 或空标题的链接、与原数据或彼此 URL 重复的链接、清洗后标题与原数据或彼此重复的链接，每一步剩多少条都会列出来。
+3. **最终数据画像**：同样的统计和图，再加上原数据和新数据的对比表。
+
+输出的 `train_full.csv` 有三列：`url`、`origin`（provided / scraped）、`lastmod`，可以直接交给 `prepare_data` / `train.py`。
