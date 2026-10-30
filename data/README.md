@@ -28,10 +28,10 @@ python data/analysis.py
 # 爬取新链接
 
 ```
-python data/scrape.py --site fox --max-requests 5    # 先试跑：只发 5 个请求，看能不能拿到链接
-python data/scrape.py --site fox --start 2023-01 --end 2025-12 --max-urls 10000 --max-page 50 --per-sitemap 250
-python data/scrape.py --site nbc --start 2023-01 --end 2025-12 --max-urls 10000
+python data/scrape.py --site fox
+python data/scrape.py --site nbc
 ```
+默认抓 2023-01 到 2025-12、每个网站最多 10000 条。两个网站的参数已经按 2026-10-30 试跑的结果设好了：Fox 只看前 50 页文章 sitemap、每页取 250 条；NBC 每个月度 sitemap（文章、视频、图集）取 200 条。想先小规模试跑，可以加 `--max-requests 5`。
 
 只需要 Python 标准库，不用装额外的包。输出在 `data/scraped/`：
 - `fox_urls.csv` / `nbc_urls.csv`：爬到的完整 URL，以及 sitemap 给出的日期 `lastmod` 和来源 sitemap。
@@ -40,7 +40,7 @@ python data/scrape.py --site nbc --start 2023-01 --end 2025-12 --max-urls 10000
 
 跑完会打印各栏目的链接数和几条随机样例，方便检查。
 
-参数：`--start` / `--end` 控制保留的月份范围；`--delay` 是请求间隔（默认 1.5 秒）；`--max-urls` / `--max-requests` 是上限；`--max-page` 跳过页码大于 N 的 sitemap（Fox 的文章 sitemap 按页码从新到旧排列，2026-10-30 时第 11 页是 2025 年 8 月、第 26 页是 2024 年 2 月，所以 2023–2025 年大约在前 50 页）；`--per-sitemap` 是每个 sitemap 最多保留的链接数（默认 200，在 sitemap 内随机抽样），配合随机顺序，让链接分散在不同时间段。中断后重新运行同一条命令，会从上次的位置继续。
+参数：`--start` / `--end` 控制保留的月份范围；`--delay` 是请求间隔（默认 1.5 秒）；`--max-urls` / `--max-requests` 是上限；`--max-page` 跳过页码大于 N 的 sitemap（Fox 的文章 sitemap 按页码从新到旧排列，第 11 页是 2025 年 8 月、第 26 页是 2024 年 2 月，所以 2023–2025 年大约在前 50 页）；`--per-sitemap` 是每个 sitemap 最多保留的链接数（在 sitemap 内随机抽样），配合随机顺序，让链接分散在不同时间段。中断后重新运行同一条命令，会从上次的位置继续。
 
 ## 爬虫说明（写报告用）
 - 只读取 `robots.txt` 和其中列出的 XML sitemap，不访问文章页面；遵守 `Disallow` 规则。

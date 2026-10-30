@@ -18,10 +18,9 @@ Only the standard library is used.
 
 Usage (run on your own computer). Try a few requests first to see the sitemap structure:
   python data/scrape.py --site fox --max-requests 5
-Then the full runs (Fox article sitemaps are pages sorted newest first; on
-2026-10-30 page 11 was 2025-08 and page 26 was 2024-02, so 2023-2025 is about pages 1-50):
-  python data/scrape.py --site fox --start 2023-01 --end 2025-12 --max-urls 10000 --max-page 50 --per-sitemap 250
-  python data/scrape.py --site nbc --start 2023-01 --end 2025-12 --max-urls 10000
+Then the full runs (defaults: 2023-01..2025-12, up to 10000 links per site):
+  python data/scrape.py --site fox
+  python data/scrape.py --site nbc
 """
 from __future__ import annotations
 
@@ -41,6 +40,11 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 SITES = {"fox": "https://www.foxnews.com", "nbc": "https://www.nbcnews.com"}
+# Per-site defaults, found in the first runs on 2026-10-30. Fox article sitemaps are
+# '?type=articles&page=N' with 5000 links each, newest first (page 11 was 2025-08,
+# page 26 was 2024-02), so 2023-2025 is within pages 1-50 and needs ~40 of them.
+# NBC has one sitemap per month and type (sitemap-2024-10-article.xml, ...-video...).
+SITE_DEFAULTS = {"fox": {"max_page": 50, "per_sitemap": 250}, "nbc": {"max_page": None, "per_sitemap": 200}}
 USER_AGENT = "Mozilla/5.0 (compatible; CIS5190-student-project; polite sitemap reader)"
 # Paths that are listing / non-article pages; checked against the URL path.
 SKIP_PATH = re.compile(r"/(category|tag|tags|person|author|authors|shows|topic|search|about|contact)(/|$)")
@@ -120,11 +124,14 @@ def main():
     parser.add_argument("--delay", type=float, default=1.5, help="seconds between requests")
     parser.add_argument("--max-urls", type=int, default=10000)
     parser.add_argument("--max-requests", type=int, default=2000)
-    parser.add_argument("--per-sitemap", type=int, default=200, help="max links kept from one sitemap")
-    parser.add_argument("--max-page", type=int, default=None, help="skip '?page=N' sitemaps with N above this")
+    parser.add_argument("--per-sitemap", type=int, default=None, help="max links kept from one sitemap (site default)")
+    parser.add_argument("--max-page", type=int, default=None, help="skip '?page=N' sitemaps with N above this (site default)")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out", default=None, help="default data/scraped/<site>_urls.csv")
     args = parser.parse_args()
+    for key, value in SITE_DEFAULTS[args.site].items():
+        if getattr(args, key) is None:
+            setattr(args, key, value)
 
     base = SITES[args.site]
     host = urlparse(base).netloc
