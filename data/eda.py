@@ -1,9 +1,9 @@
 """Exploratory statistics and figures for the report's data section.
 
-Reads data/clean_train.csv (from clean_train.py) and writes figures + a summary to
-data/eda/. Pass --csv to run it on the merged dataset later.
+Reads any CSV of full URLs (default url_train.csv) and writes figures + a summary to
+--outdir. Run it once per dataset to compare provided vs scraped links.
 
-Usage: python data/eda.py [--csv data/clean_train.csv]
+Usage: python data/eda.py [--csv url_train.csv] [--outdir data/eda/provided]
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from common import ROOT  # noqa: E402
+from features import extract_features  # noqa: E402
 
 STOPWORDS = set(
     "a an the of to in on for and or is are was were be by with at from as it its this that "
@@ -45,13 +46,13 @@ def distinctive_words(df: pd.DataFrame, k: int = 15, min_count: int = 10) -> dic
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--csv", default=os.path.join(ROOT, "data", "clean_train.csv"))
-    parser.add_argument("--outdir", default=os.path.join(ROOT, "data", "eda"))
+    parser.add_argument("--csv", default=os.path.join(ROOT, "url_train.csv"), help="any CSV with a 'url' column")
+    parser.add_argument("--outdir", default=os.path.join(ROOT, "data", "eda", "provided"))
     args = parser.parse_args()
     os.makedirs(args.outdir, exist_ok=True)
 
-    df = pd.read_csv(args.csv, keep_default_na=False)
-    df = df[(df.dup_text.astype(str) == "False") & (df.is_empty.astype(str) == "False")]
+    df = extract_features(pd.read_csv(args.csv, keep_default_na=False)["url"])
+    df = df[~df.dup_text & ~df.is_empty]
 
     # 1. Headline length by source
     fig, ax = plt.subplots(figsize=(6, 3.5))
@@ -82,7 +83,7 @@ def main():
         "",
         "mean headline length (words): "
         + ", ".join(f"{l} {g.n_words.mean():.2f}" for l, g in df.groupby("label")),
-        f"video links: " + ", ".join(f"{l} {(g.is_video.astype(str) == 'True').sum()}" for l, g in df.groupby("label")),
+        f"video links: " + ", ".join(f"{l} {g.is_video.sum()}" for l, g in df.groupby("label")),
         "",
     ]
     for label, g in df.groupby("label"):

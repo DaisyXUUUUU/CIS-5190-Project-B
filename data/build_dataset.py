@@ -1,15 +1,18 @@
-"""Step 3: merge url_train.csv with scraped links into one training set.
+"""Step 3: dedupe scraped links against the provided data and merge everything.
 
-Rules (all applied to the cleaned headline, i.e. what the model actually sees):
-  - drop links whose headline is empty after cleaning
-  - drop duplicates; the provided data wins over scraped data
-  - optionally downsample so both sources have the same number of scraped rows
+url_train.csv is kept exactly as it is (all 4800 rows, same order). Only scraped
+links are filtered. A scraped link is dropped when
+  - it is not a Fox/NBC link, or nothing is left of it after cleaning
+  - the same URL is already in url_train.csv or earlier in the scraped data
+  - its cleaned headline (what the model sees) is already in url_train.csv or
+    earlier in the scraped data, since it would be the same training example
+With --balance, scraped Fox and NBC links are downsampled to the same count.
 
-Writes
-  data/train_full.csv      url, label, text, section, lastmod, origin  (for analysis / HF)
-  data/train_full_urls.csv url only, works with tfidf_lr/train.py --csv
+Writes (all with full URLs, so prepare_data / train.py read them directly):
+  data/scraped_new.csv  url, lastmod: the new links only (run eda.py on it)
+  data/train_full.csv   url: url_train.csv rows first, then the new links
 
-Usage: python data/build_dataset.py [--scraped data/scraped/*.csv] [--balance]
+Usage: python data/build_dataset.py [--scraped data/scraped/*_urls.csv] [--balance]
 """
 from __future__ import annotations
 
@@ -19,44 +22,46 @@ import os
 
 import pandas as pd
 
-from clean_train import clean
 from common import ROOT
+from features import extract_features
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--provided", default=os.path.join(ROOT, "url_train.csv"))
     parser.add_argument("--scraped", nargs="*", default=sorted(glob.glob(os.path.join(ROOT, "data", "scraped", "*_urls.csv"))))
-    parser.add_argument("--balance", action="store_true", help="equal number of scraped Fox and NBC rows")
+    parser.add_argument("--balance", action="store_true", help="equal number of new Fox and NBC links")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--out", default=os.path.join(ROOT, "data", "train_full.csv"))
+    parser.add_argument("--outdir", default=os.path.join(ROOT, "data"))
     args = parser.parse_args()
 
-    provided = clean(pd.read_csv(args.provided)["url"], origin="provided")
-    provided["lastmod"] = ""
-    parts = [provided]
-    for path in args.scraped:
-        raw = pd.read_csv(path, keep_default_na=False)
-        part = clean(raw["url"], origin=os.path.basename(path))
-        part["lastmod"] = raw["lastmod"].values
-        parts.append(part)
-        print(f"{path}: {len(part)} links")
+    provided = pd.read_csv(args.provided, keep_default_na=False)
+    known_urls = set(provided.url.str.strip())
+    known_texts = set(extract_features(provided.url).text)
 
-    df = pd.concat(parts, ignore_index=True)
-    df = df[~df.is_empty & df.label.isin(["FoxNews", "NBC"])]
-    df = df.drop_duplicates("text", keep="first")  # provided rows come first
-
+    raw = pd.concat([pd.read_csv(p, keep_default_na=False) for p in args.scraped], ignore_index=True)
+    new = extract_features(raw.url)
+    new["lastmod"] = raw["lastmod"].values
+    steps = [("scraped", len(new))]
+    new = new[new.label.isin(["FoxNews", "NBC"]) & ~new.is_empty]
+    steps.append(("Fox/NBC, non-empty headline", len(new)))
+    new = new[~new.url.isin(known_urls)].drop_duplicates("url")
+    steps.append(("URL not seen before", len(new)))
+    new = new[~new.text.isin(known_texts)].drop_duplicates("text")
+    steps.append(("headline not seen before", len(new)))
     if args.balance:
-        scraped = df[df.origin != "provided"]
-        n = scraped.label.value_counts().min()
-        scraped = scraped.groupby("label", group_keys=False).apply(lambda g: g.sample(n, random_state=args.seed))
-        df = pd.concat([df[df.origin == "provided"], scraped])
+        n = new.label.value_counts().min()
+        new = new.groupby("label", group_keys=False).apply(lambda g: g.sample(n, random_state=args.seed)).sort_index()
+        steps.append(("balanced", len(new)))
 
-    cols = ["url", "label", "text", "section", "lastmod", "origin"]
-    df[cols].to_csv(args.out, index=False)
-    df[["url"]].to_csv(args.out.replace(".csv", "_urls.csv"), index=False)
-    print(f"\n{len(df)} unique rows -> {args.out}")
-    print(df.groupby(["origin", "label"]).size().unstack(fill_value=0).to_string())
+    new[["url", "lastmod"]].to_csv(os.path.join(args.outdir, "scraped_new.csv"), index=False)
+    full = pd.concat([provided[["url"]], new[["url"]]], ignore_index=True)
+    full.to_csv(os.path.join(args.outdir, "train_full.csv"), index=False)
+
+    for name, n in steps:
+        print(f"{name:<30} {n}")
+    print(f"\nnew links by source:\n{new.label.value_counts().to_string()}")
+    print(f"train_full.csv: {len(provided)} provided + {len(new)} new = {len(full)} rows")
 
 
 if __name__ == "__main__":
