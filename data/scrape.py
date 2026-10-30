@@ -18,8 +18,9 @@ Only the standard library is used.
 
 Usage (run on your own computer). Try a few requests first to see the sitemap structure:
   python data/scrape.py --site fox --max-requests 5
-Then the full runs:
-  python data/scrape.py --site fox --start 2023-01 --end 2025-12 --max-urls 10000
+Then the full runs (Fox article sitemaps are pages sorted newest first; on
+2026-10-30 page 11 was 2025-08 and page 26 was 2024-02, so 2023-2025 is about pages 1-50):
+  python data/scrape.py --site fox --start 2023-01 --end 2025-12 --max-urls 10000 --max-page 50 --per-sitemap 250
   python data/scrape.py --site nbc --start 2023-01 --end 2025-12 --max-urls 10000
 """
 from __future__ import annotations
@@ -45,6 +46,12 @@ USER_AGENT = "Mozilla/5.0 (compatible; CIS5190-student-project; polite sitemap r
 SKIP_PATH = re.compile(r"/(category|tag|tags|person|author|authors|shows|topic|search|about|contact)(/|$)")
 DATE_IN_NAME = re.compile(r"(20\d\d)[-_/]?(0[1-9]|1[0-2])")
 DATE_TAGS = ("lastmod", "publication_date")
+
+
+def page_ok(sitemap: str, max_page: int | None) -> bool:
+    """False for '...?page=N' sitemaps with N > max_page (Fox pages are newest first)."""
+    m = re.search(r"[?&]page=(\d+)", sitemap)
+    return max_page is None or m is None or int(m.group(1)) <= max_page
 
 
 def has_headline(path: str) -> bool:
@@ -114,6 +121,7 @@ def main():
     parser.add_argument("--max-urls", type=int, default=10000)
     parser.add_argument("--max-requests", type=int, default=2000)
     parser.add_argument("--per-sitemap", type=int, default=200, help="max links kept from one sitemap")
+    parser.add_argument("--max-page", type=int, default=None, help="skip '?page=N' sitemaps with N above this")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out", default=None, help="default data/scraped/<site>_urls.csv")
     args = parser.parse_args()
@@ -166,8 +174,11 @@ def main():
             # so only a date in its name is used to skip it. Video sitemaps only hold
             # /video/<id> links, which have no headline words.
             children = [loc for kind, loc, _ in entries if kind == "index"]
-            queue.extend(c for c in children if in_range(month_of(c), args.start, args.end) and "video" not in c)
-            kept, why, months = 0, Counter(), []
+            queue.extend(
+                c for c in children
+                if in_range(month_of(c), args.start, args.end) and "video" not in c and page_ok(c, args.max_page)
+            )
+            candidates, why, months = [], Counter(), []
             for kind, loc, lastmod in entries:
                 if kind == "index":
                     continue
@@ -185,13 +196,17 @@ def main():
                     why["no headline"] += 1
                 elif not in_range(month, args.start, args.end):
                     why["date out of range"] += 1
-                elif kept >= args.per_sitemap:
-                    why["over --per-sitemap"] += 1
                 else:
-                    writer.writerow([loc, lastmod, sitemap])
-                    seen_urls.add(loc)
-                    kept += 1
-                    n_new += 1
+                    candidates.append((loc, lastmod))
+            # Random sample, so the kept links cover the sitemap's whole date range.
+            if len(candidates) > args.per_sitemap:
+                why["over --per-sitemap"] += len(candidates) - args.per_sitemap
+                candidates = rng.sample(candidates, args.per_sitemap)
+            for loc, lastmod in candidates:
+                writer.writerow([loc, lastmod, sitemap])
+                seen_urls.add(loc)
+            kept = len(candidates)
+            n_new += kept
             if not children:
                 fd.write(sitemap + "\n")
                 done_maps.add(sitemap)
