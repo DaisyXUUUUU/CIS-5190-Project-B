@@ -17,10 +17,10 @@ so the number of requests stays small. The script
 Only the standard library is used.
 
 Usage (run on your own computer). Try a few requests first to see the sitemap structure:
-  python data/scrape.py --site fox --max-requests 5
+  python3 scrape.py --site fox --max-requests 5
 Then the full runs (defaults: 2023-01..2025-12, up to 10000 links per site):
-  python data/scrape.py --site fox
-  python data/scrape.py --site nbc
+  python3 scrape.py --site fox
+  python3 scrape.py --site nbc
 """
 from __future__ import annotations
 
@@ -127,7 +127,7 @@ def main():
     parser.add_argument("--per-sitemap", type=int, default=None, help="max links kept from one sitemap (site default)")
     parser.add_argument("--max-page", type=int, default=None, help="skip '?page=N' sitemaps with N above this (site default)")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--out", default=None, help="default data/scraped/<site>_urls.csv")
+    parser.add_argument("--out", default=None, help="default scraped/<site>_urls.csv next to this script")
     args = parser.parse_args()
     for key, value in SITE_DEFAULTS[args.site].items():
         if getattr(args, key) is None:
