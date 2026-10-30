@@ -36,11 +36,15 @@ python data/scrape.py --site nbc --start 2023-01 --end 2025-12 --max-urls 10000
 只需要 Python 标准库，不用装额外的包。输出在 `data/scraped/`：
 - `fox_urls.csv` / `nbc_urls.csv`：爬到的完整 URL，以及 sitemap 给出的日期 `lastmod` 和来源 sitemap。
 - `*.log`：每一次请求的时间、地址和状态码，写报告时用来统计请求次数和日期范围。
+- `*.done`：已经读完的 sitemap，用于中断后续跑。
 
-参数：`--start` / `--end` 控制保留的月份范围；`--delay` 是请求间隔（默认 1.5 秒）；`--max-urls` / `--max-requests` 是上限。中断后重新运行同一条命令，会从上次的位置继续。
+跑完会打印各栏目的链接数和几条随机样例，方便检查。
+
+参数：`--start` / `--end` 控制保留的月份范围；`--delay` 是请求间隔（默认 1.5 秒）；`--max-urls` / `--max-requests` 是上限；`--per-sitemap` 是每个 sitemap 最多保留的链接数（默认 200），配合随机顺序，让链接分散在不同时间段。中断后重新运行同一条命令，会从上次的位置继续。
 
 ## 爬虫说明（写报告用）
 - 只读取 `robots.txt` 和其中列出的 XML sitemap，不访问文章页面；遵守 `Disallow` 规则。
 - 每次请求间隔 1.5 秒并加随机抖动；遇到错误或 HTTP 429 时指数退避重试。
 - 日期不在范围内的 sitemap 和链接会被跳过；标签页、作者页、栏目页会被过滤掉。
+- 按测试规则清洗后标题为空的链接（如 Fox 的 `/video/6312345678`）会被丢掉。
 - 去重和与 `url_train.csv` 合并是下一步，这个脚本只负责收集链接。

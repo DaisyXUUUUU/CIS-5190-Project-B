@@ -3,12 +3,16 @@
 We only read sitemap XML files (lists of article URLs), never the article pages,
 so the number of requests stays small. The script
   1. reads robots.txt, takes the 'Sitemap:' entries and respects Disallow rules,
-  2. walks sitemap indexes breadth-first, skipping child sitemaps whose name or
-     <lastmod> falls outside [--start, --end],
+  2. walks sitemap indexes (children in shuffled order, so links come from many
+     time periods), skipping child sitemaps whose name has a date outside
+     [--start, --end], and keeps at most --per-sitemap links from each sitemap,
   3. waits --delay seconds (plus a little jitter) between ALL requests and backs
      off on errors / HTTP 429,
-  4. appends every article URL to --out as it goes and logs each request to
-     --out + '.log', so an interrupted run can be resumed by running it again.
+  4. drops links whose headline is empty after the leaderboard cleaning rule
+     (e.g. Fox video links like /video/6312345678) or whose date is out of range,
+  5. appends every article URL to --out as it goes and logs each request to
+     --out + '.log'; finished sitemaps go to --out + '.done', so an interrupted
+     run can be resumed by running the same command again.
 
 Only the standard library is used.
 
@@ -31,7 +35,7 @@ import urllib.error
 import urllib.request
 import urllib.robotparser
 import xml.etree.ElementTree as ET
-from collections import deque
+from collections import Counter, deque
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -40,6 +44,14 @@ USER_AGENT = "Mozilla/5.0 (compatible; CIS5190-student-project; polite sitemap r
 # Paths that are listing / non-article pages; checked against the URL path.
 SKIP_PATH = re.compile(r"/(category|tag|tags|person|author|authors|shows|topic|search|about|contact)(/|$)")
 DATE_IN_NAME = re.compile(r"(20\d\d)[-_/]?(0[1-9]|1[0-2])")
+DATE_TAGS = ("lastmod", "publication_date")
+
+
+def has_headline(path: str) -> bool:
+    """Same idea as the leaderboard rule: last segment must keep a word without digits."""
+    parts = [p for p in path.split("/") if p]
+    words = parts[-1].replace("_", "-").split("-") if parts else []
+    return any(w and not any(c.isdigit() for c in w) for w in words)
 
 
 def fetch(url: str, delay: float, log: csv.writer, retries: int = 4) -> bytes | None:
@@ -77,16 +89,17 @@ def in_range(month: str | None, start: str, end: str) -> bool:
 
 
 def parse_sitemap(body: bytes):
-    """Yields ('index'|'url', loc, lastmod) entries, ignoring XML namespaces."""
+    """Yields ('index'|'url', loc, date) entries, ignoring XML namespaces.
+    date is <lastmod>, or <news:publication_date> for news sitemaps."""
     root = ET.fromstring(body)
     kind = "index" if root.tag.endswith("sitemapindex") else "url"
     for node in root:
         loc = lastmod = ""
-        for child in node:
+        for child in node.iter():
             tag = child.tag.rsplit("}", 1)[-1]
-            if tag == "loc":
+            if tag == "loc" and not loc:
                 loc = (child.text or "").strip()
-            elif tag == "lastmod":
+            elif tag in DATE_TAGS and not lastmod:
                 lastmod = (child.text or "").strip()
         if loc:
             yield kind, loc, lastmod
@@ -100,6 +113,8 @@ def main():
     parser.add_argument("--delay", type=float, default=1.5, help="seconds between requests")
     parser.add_argument("--max-urls", type=int, default=10000)
     parser.add_argument("--max-requests", type=int, default=2000)
+    parser.add_argument("--per-sitemap", type=int, default=200, help="max links kept from one sitemap")
+    parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out", default=None, help="default data/scraped/<site>_urls.csv")
     args = parser.parse_args()
 
@@ -108,17 +123,19 @@ def main():
     out = args.out or os.path.join(os.path.dirname(os.path.abspath(__file__)), "scraped", f"{args.site}_urls.csv")
     os.makedirs(os.path.dirname(out), exist_ok=True)
 
-    # Resume support: URLs already saved and sitemaps already read are skipped.
+    # Resume support: URLs already saved and link sitemaps already read are skipped.
+    # Index sitemaps are always read again, since they lead to the unfinished ones.
     seen_urls, done_maps = set(), set()
     if os.path.exists(out):
         with open(out) as f:
             seen_urls = {row["url"] for row in csv.DictReader(f)}
-    if os.path.exists(out + ".log"):
-        with open(out + ".log") as f:
-            done_maps = {row[1] for row in csv.reader(f) if len(row) > 2 and row[2] == "200"}
+    if os.path.exists(out + ".done"):
+        with open(out + ".done") as f:
+            done_maps = set(f.read().split())
+    rng = random.Random(args.seed)
 
     new_file = not os.path.exists(out)
-    with open(out, "a", newline="") as fo, open(out + ".log", "a", newline="") as fl:
+    with open(out, "a", newline="") as fo, open(out + ".log", "a", newline="") as fl, open(out + ".done", "a") as fd:
         writer, log = csv.writer(fo), csv.writer(fl)
         if new_file:
             writer.writerow(["url", "lastmod", "sitemap"])
@@ -136,7 +153,6 @@ def main():
                 continue
             body = fetch(sitemap, args.delay, log)
             n_requests += 1
-            done_maps.add(sitemap)
             if body is None:
                 continue
             try:
@@ -144,23 +160,39 @@ def main():
             except ET.ParseError:
                 print(f"  not XML, skipped: {sitemap}")
                 continue
+            children = [loc for kind, loc, _ in entries if kind == "index"]
+            rng.shuffle(children)
+            # A child's <lastmod> is when it last changed, not how old its links are,
+            # so only a date in its name is used to skip it.
+            queue.extend(c for c in children if in_range(month_of(c), args.start, args.end))
+            kept = 0
             for kind, loc, lastmod in entries:
-                if kind == "index":
-                    if in_range(month_of(lastmod) or month_of(loc), args.start, args.end):
-                        queue.append(loc)
+                if kind == "index" or kept >= args.per_sitemap:
                     continue
                 parsed = urlparse(loc)
                 if host not in parsed.netloc or SKIP_PATH.search(parsed.path) or loc in seen_urls:
                     continue
-                if parsed.path.count("/") < 2 or not in_range(month_of(lastmod), args.start, args.end):
+                if not has_headline(parsed.path) or not in_range(month_of(lastmod), args.start, args.end):
                     continue
                 writer.writerow([loc, lastmod, sitemap])
                 seen_urls.add(loc)
+                kept += 1
                 n_new += 1
+            if not children:
+                fd.write(sitemap + "\n")
+                done_maps.add(sitemap)
             fo.flush()
+            fd.flush()
             print(f"[{n_requests} req] {sitemap} -> total new urls {n_new}, queue {len(queue)}")
 
     print(f"done: {n_new} new URLs in {n_requests} requests -> {out}")
+    with open(out) as f:
+        rows = list(csv.DictReader(f))
+    sections = Counter(([p for p in urlparse(r["url"]).path.split("/") if p] or [""])[0] for r in rows)
+    print(f"\n{len(rows)} URLs in file. Top sections: " + ", ".join(f"{k}({v})" for k, v in sections.most_common(10)))
+    print("random examples:")
+    for r in rng.sample(rows, min(8, len(rows))):
+        print(f"  {r['lastmod'][:10]:<10}  {r['url']}")
 
 
 if __name__ == "__main__":
