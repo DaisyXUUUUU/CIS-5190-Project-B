@@ -7,7 +7,9 @@ data/
 ├── data_profile.ipynb      ← 数据分析 + 合并去重
 └── new-data/
     ├── scrape.py           ← 爬取新链接
-    └── scraped/            ← 爬取结果（运行 scrape.py 后生成）
+    ├── scrape_more.py      ← 查漏补缺（第二轮，不改动已有数据）
+    ├── scraped/            ← 爬取结果（运行 scrape.py 后生成）
+    └── scraped_more/       ← 补爬结果（运行 scrape_more.py 后生成）
 ```
 
 清洗规则和 `tfidf_lr/preprocess.py` 里的 `_slug_to_text` 一致，也就是 leaderboard 测试输入的规则：只保留链接最后一段，去掉网站名、栏目，以及所有含数字的词。
@@ -34,6 +36,19 @@ python3 scrape.py --site nbc
 - 日期不在范围内的 sitemap 和链接会被跳过；标签页、作者页、栏目页会被过滤掉。
 - 按测试规则清洗后标题为空的链接（如 Fox 的 `/video/6312345678`）会被丢掉；Fox 的视频 sitemap 整个跳过。NBC 的视频链接带标题词（原数据里有 773 条），所以保留。
 - 2026-10-30 的最终运行：Fox 9231 条（61 个请求），NBC 10009 条（56 个请求）。
+
+## 第一步（补充）：查漏补缺（new-data/scrape_more.py）
+
+第一轮每个 sitemap 只抽 200–250 条，到 10000 条就停了，所以还有不少没读到。`scrape_more.py` 只补这些缺口，**不会改动** `scraped/`、`train_full.csv`、`url_train.csv`，只读取它们来跳过已有的 URL 和已有的清洗后标题。在 `new-data/` 里运行：
+```
+python3 scrape_more.py --site nbc --max-requests 5   # 先试跑
+python3 scrape_more.py --site nbc
+python3 scrape_more.py --site fox
+```
+- 先读第一轮没读过的 sitemap：NBC 大约 30 个没读到的月度 sitemap；Fox 第 51–80 页，大约是 2021–2022 年。默认范围是 2021-01 到 2025-12。
+- 再重新读第一轮读过的 sitemap，从中多取一些没抽到的链接。加 `--no-reread` 可以跳过这一步。
+- `--prefer` 里的栏目在每个 sitemap 里有一份单独的名额。这些栏目在第一轮数据里比原数据少很多：NBC 默认 `select,slideshow,world`（第一轮占 0.9% / 0% / 0.8%，原数据占 9.1% / 4.2% / 3.1%），Fox 默认 `live-news`（0.7% 对 2.5%）。
+- 输出在 `new-data/scraped_more/`，格式和 `scraped/` 一样。中断后重新运行同一条命令会接着跑。
 
 ## 第二步：数据分析 + 合并去重（data_profile.ipynb）
 
