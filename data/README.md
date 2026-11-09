@@ -48,6 +48,7 @@ python3 scrape_more.py --site fox
 - 先读第一轮没读过的 sitemap：NBC 大约 30 个没读到的月度 sitemap；Fox 第 51–80 页，大约是 2021–2022 年。默认范围是 2021-01 到 2025-12。
 - 再重新读第一轮读过的 sitemap，从中多取一些没抽到的链接。加 `--no-reread` 可以跳过这一步。
 - `--prefer` 里的栏目在每个 sitemap 里有一份单独的名额。这些栏目在第一轮数据里比原数据少很多：NBC 默认 `select,slideshow,world`（第一轮占 0.9% / 0% / 0.8%，原数据占 9.1% / 4.2% / 3.1%），Fox 默认 `live-news`（0.7% 对 2.5%）。
+- NBC 的视频 sitemap 每个只取 40 条（`--video-per-sitemap`）。第一轮里视频已经偏多（占 NBC 的 41%，原数据是 34%），一个视频 sitemap 又有约 1000 条，不限制的话补到的会几乎全是视频。
 - 输出在 `new-data/scraped_more/`，格式和 `scraped/` 一样。中断后重新运行同一条命令会接着跑。
 
 ## 第二步：数据分析 + 合并去重（data_profile.ipynb）

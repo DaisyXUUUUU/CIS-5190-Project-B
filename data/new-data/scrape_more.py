@@ -43,9 +43,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Sections whose share in scraped/ is far below their share in url_train.csv (checked 2026-11-09):
 # NBC select 0.9% vs 9.1%, slideshow 0% vs 4.2%, world 0.8% vs 3.1%; Fox live-news 0.7% vs 2.5%.
 TOPUP_DEFAULTS = {
-    "fox": {"max_page": 80, "per_sitemap": 250, "prefer": "live-news"},
-    "nbc": {"max_page": None, "per_sitemap": 200, "prefer": "select,slideshow,world"},
+    "fox": {"max_page": 80, "per_sitemap": 250, "prefer": "live-news", "video_per_sitemap": 0},
+    "nbc": {"max_page": None, "per_sitemap": 200, "prefer": "select,slideshow,world", "video_per_sitemap": 40},
 }
+# NBC video links are already a bit over-represented (scraped/ 41% of NBC vs 34% in url_train),
+# and a video sitemap has ~1000 links, so video sitemaps get a smaller quota.
 _SPLIT = re.compile(r"[-_\s]+")
 
 
@@ -86,6 +88,7 @@ def main():
     p.add_argument("--max-urls", type=int, default=10000)
     p.add_argument("--max-requests", type=int, default=2000)
     p.add_argument("--per-sitemap", type=int, default=None, help="max links kept from one sitemap, normal sections")
+    p.add_argument("--video-per-sitemap", type=int, default=None, help="max links kept from one video sitemap")
     p.add_argument("--prefer", default=None, help="comma-separated sections with their own extra quota per sitemap")
     p.add_argument("--max-page", type=int, default=None, help="skip '?page=N' sitemaps with N above this")
     p.add_argument("--no-reread", action="store_true", help="only read sitemaps scrape.py never read")
@@ -185,10 +188,11 @@ def main():
                 else:
                     (preferred if section(loc) in prefer else normal).append((loc, lastmod, head))
             kept = []
+            cap = args.video_per_sitemap if "video" in sitemap else args.per_sitemap
             for group in (preferred, normal):
-                if len(group) > args.per_sitemap:
-                    why["over --per-sitemap"] += len(group) - args.per_sitemap
-                    group = rng.sample(group, args.per_sitemap)
+                if len(group) > cap:
+                    why["over quota"] += len(group) - cap
+                    group = rng.sample(group, cap)
                 kept += group
             n_kept = 0
             for loc, lastmod, head in kept:
