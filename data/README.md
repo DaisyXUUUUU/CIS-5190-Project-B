@@ -49,6 +49,7 @@ python3 scrape_more.py --site fox
 - 再重新读第一轮读过的 sitemap，从中多取一些没抽到的链接。加 `--no-reread` 可以跳过这一步。
 - `--prefer` 里的栏目在每个 sitemap 里有一份单独的名额。这些栏目在第一轮数据里比原数据少很多：NBC 默认 `select,slideshow,world`（第一轮占 0.9% / 0% / 0.8%，原数据占 9.1% / 4.2% / 3.1%），Fox 默认 `live-news`（0.7% 对 2.5%）。
 - NBC 的视频 sitemap 每个只取 40 条（`--video-per-sitemap`）。第一轮里视频已经偏多（占 NBC 的 41%，原数据是 34%），一个视频 sitemap 又有约 1000 条，不限制的话补到的会几乎全是视频。
+- 想再跑一轮、从已经读过的 sitemap 里多取链接，就加 `--ignore-done`，例如只补 2025 年：`python3 scrape_more.py --site nbc --start 2025-01 --per-sitemap 1000 --video-per-sitemap 100 --ignore-done`。已有的链接照样会跳过。
 - 输出在 `new-data/scraped_more/`，格式和 `scraped/` 一样。中断后重新运行同一条命令会接着跑。
 
 ## 第二步：数据分析 + 合并去重（data_profile.ipynb）

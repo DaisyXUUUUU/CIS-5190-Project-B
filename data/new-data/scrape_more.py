@@ -95,6 +95,8 @@ def main():
     p.add_argument("--prefer", default=None, help="comma-separated sections with their own extra quota per sitemap")
     p.add_argument("--max-page", type=int, default=None, help="skip '?page=N' sitemaps with N above this")
     p.add_argument("--no-reread", action="store_true", help="only read sitemaps scrape.py never read")
+    p.add_argument("--ignore-done", action="store_true",
+                   help="read sitemaps again even if an earlier scrape_more run finished them (to take more links)")
     p.add_argument("--seed", type=int, default=1)
     args = p.parse_args()
     for key, value in TOPUP_DEFAULTS[args.site].items():
@@ -127,6 +129,9 @@ def main():
     if os.path.exists(out + ".done"):
         with open(out + ".done") as f:
             done = set(f.read().split())
+    if args.ignore_done:  # a new pass: earlier scrape_more sitemaps become re-reads too
+        old_done |= done
+        done = set()
     rng = random.Random(args.seed)
 
     new_file = not os.path.exists(out)
