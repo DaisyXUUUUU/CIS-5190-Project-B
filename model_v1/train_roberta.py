@@ -54,6 +54,7 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--warmup", type=float, default=0.06)
     ap.add_argument("--limit", type=int, default=0, help="train on only N rows (quick smoke test)")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
@@ -77,7 +78,7 @@ def main():
     ]
     opt = torch.optim.AdamW(groups, lr=args.lr)
     steps = args.epochs * math.ceil(len(texts) / args.batch)
-    sched = get_linear_schedule_with_warmup(opt, int(0.06 * steps), steps)
+    sched = get_linear_schedule_with_warmup(opt, int(args.warmup * steps), steps)
 
     out_dir = os.path.join(HERE, "roberta_ft")
     best = -1.0

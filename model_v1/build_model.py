@@ -50,6 +50,18 @@ def embed_tokenizer(ft_dir: str) -> None:
     open(path, "w", encoding="utf-8").write(src)
 
 
+def embed_dims(ft_dir: str) -> None:
+    """Write the encoder size (base or large) from the checkpoint's config.json into model.py."""
+    cfg = json.load(open(os.path.join(ft_dir, "config.json"), encoding="utf-8"))
+    dims = (cfg["hidden_size"], cfg["num_hidden_layers"], cfg["num_attention_heads"], cfg["intermediate_size"])
+    path = os.path.join(HERE, "model.py")
+    src = open(path, encoding="utf-8").read()
+    src, n = re.subn(r"^HIDDEN, LAYERS, HEADS, INTER = .*$", "HIDDEN, LAYERS, HEADS, INTER = %d, %d, %d, %d" % dims, src, count=1, flags=re.M)
+    assert n == 1, "HIDDEN line not found in model.py"
+    open(path, "w", encoding="utf-8").write(src)
+    print(f"encoder size: hidden {dims[0]}, {dims[1]} layers, {dims[2]} heads, ffn {dims[3]}")
+
+
 def main():
     ft_dir = os.path.join(HERE, "roberta_ft")
     lin = np.load(os.path.join(HERE, "linear.npz"), allow_pickle=True)
@@ -70,6 +82,7 @@ def main():
 
     # 2. tokenizer into model.py, then (re)load it
     embed_tokenizer(ft_dir)
+    embed_dims(ft_dir)
     import model as M
     importlib.reload(M)
 
