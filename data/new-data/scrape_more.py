@@ -3,7 +3,7 @@
 scrape.py (run 2026-10-30) kept at most 200-250 links per sitemap and stopped at
 10000 links per site, so a lot was left unread. This script fills those gaps:
   - sitemaps scrape.py never read (NBC: ~30 monthly sitemaps it never reached,
-    Fox: article pages 51-80, i.e. roughly 2021-2022), read first;
+    Fox: article pages 51-80, i.e. roughly 2021-2022, if --start is set that early), read first;
   - more links from sitemaps scrape.py already read (it sampled 200-250 of up to
     5000 each), e.g. NBC sitemap-select.xml and the slideshow sitemaps;
   - sections that are rare in the scraped data compared with url_train.csv
@@ -12,6 +12,9 @@ scrape.py (run 2026-10-30) kept at most 200-250 links per sitemap and stopped at
 
 It reuses scrape.py's polite fetcher (robots.txt, delay + jitter, back-off) and
 only reads XML sitemaps, never article pages.
+
+Default --start is 2023-01: on 2026-11-09, adding the 2021-2022 links lowered CV accuracy on
+url_train (NB-LR, 0.837 -> 0.815), while the 2023-2025 links raised it (0.837 -> 0.841).
 
 What it never changes: scraped/*.csv, train_full.csv, url_train.csv.
 It only reads them, to skip every URL and every cleaned headline we already have.
@@ -82,7 +85,7 @@ def find_existing() -> list[str]:
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--site", choices=SITES, required=True)
-    p.add_argument("--start", default="2021-01", help="first month to keep, YYYY-MM")
+    p.add_argument("--start", default="2023-01", help="first month to keep, YYYY-MM")
     p.add_argument("--end", default="2025-12", help="last month to keep, YYYY-MM")
     p.add_argument("--delay", type=float, default=1.5, help="seconds between requests")
     p.add_argument("--max-urls", type=int, default=10000)
