@@ -1,0 +1,3 @@
+__pycache__/
+data/new-data/scraped/
+data/train_full.csv
