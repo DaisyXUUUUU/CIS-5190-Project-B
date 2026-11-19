@@ -97,3 +97,11 @@ python3 scrape_drift.py verify --n 50                         # 可选：核对�
 - `collect` 只读 `robots.txt` 和 XML sitemap，遵守 `Disallow`；每次请求前等待 2 秒 + 最多 1 秒随机抖动，出错或 HTTP 429 时指数退避。`verify` 打开文章页面，间隔 3 秒。
 - 只读 NBC 的月度文章 sitemap（加 `--nbc-video` 才读视频 sitemap）；Fox 的视频链接没有标题词，不读。这样两边都是文章，研究的是标题用词随时间的变化，而不是"视频链接比例"的变化。
 - 预计请求数：NBC 大约每月 1 个（8 年约 100 个），Fox 大约每年 14 页（到 2018 年约 110 页）。
+
+### 时间漂移分析（drift/drift_analysis.ipynb）
+
+把 `drift_dataset.csv` 和 notebook 放在同一个文件夹（`url_train.csv` 在上一级），从头运行即可，大约 1–2 分钟（需要 pandas、numpy、matplotlib、scikit-learn）。图会存到 `drift/figures/`。
+- **Part 1 数据漂移**：标题长度、栏目、每年的热词、年份之间的 JS 散度和未登录词比例、Fox/NBC 区分词的变化、URL 写法（虚词）的变化。
+- **Part 2 对准确率的影响**：训练年份 × 测试年份矩阵、准确率随年份间隔的曲线、旧数据 vs 新数据（同样大小）、用 `url_train.csv` 检验。
+- **Part 3 缓解方法**：新数据有限时，旧数据权重 0 / 0.1 / 0.3 / 0.5 / 1 和按年份衰减的对比。
+- 最后一格是关键数字和主要发现，可以直接用于报告。
