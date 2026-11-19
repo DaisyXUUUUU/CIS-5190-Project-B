@@ -1,3 +1,5 @@
 __pycache__/
 data/new-data/scraped/
 data/train_full.csv
+data/drift/drift_raw/
+data/drift/drift_*.csv*
