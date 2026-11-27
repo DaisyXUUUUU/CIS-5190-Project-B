@@ -4,8 +4,9 @@ This dataset is ONLY for the exploratory "temporal drift" study. It is built fro
 reads or changes url_train.csv, train_full*.csv, scraped/ or scraped_more/ (except, optionally,
 to add a flag column saying which rows are already in the old data).
 
-Why a new dataset: in train_full_v3.csv only Fox rows kept a date, so every pre-2023 row is Fox and
-"year" is mixed up with the label. Here both sites get a date and every (year, source) cell gets the
+Why a new dataset: train_full_v3.csv (the leaderboard training data) only spans 2021-2025, its
+4,800 provided rows have no date, and its years are very uneven (2025 alone is about half of it;
+Fox/NBC counts differ by year). Here both sites get a date and every (year, source) cell gets the
 same number of links, spread evenly over the 12 months.
 
 Where the date comes from (both from sitemaps, no article pages are needed):
