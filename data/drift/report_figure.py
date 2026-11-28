@@ -1,4 +1,5 @@
-import html, re
+"""Draws report/figures/drift_fig.pdf (two-panel figure for the drift section). Run in data/drift/."""
+import html, os, re
 from urllib.parse import unquote, urlparse
 import numpy as np, pandas as pd, matplotlib
 matplotlib.use("Agg")
@@ -28,7 +29,7 @@ def s2t(u):
     t = t.rsplit(".", 1)[0] if t.endswith((".html", ".htm")) else t
     t = unquote(html.unescape(t)).lower()
     return " ".join(w for w in re.split(r"[-_\s]+", t) if w and not any(ch.isdigit() for ch in w))
-ut = pd.read_csv("url_train.csv"); ut["headline"] = ut.url.map(s2t); ut["label"] = ut.url.str.contains("nbcnews.com").astype(int)
+ut = pd.read_csv("../../url_train.csv"); ut["headline"] = ut.url.map(s2t); ut["label"] = ut.url.str.contains("nbcnews.com").astype(int)
 ut["source"] = np.where(ut.label == 1, "nbc", "fox")
 ut["section"] = ut.url.map(lambda u: (lambda s: s[0] if len(s) > 1 else "")([x for x in urlparse(u).path.split("/") if x]))
 share = df.assign(section=df.section.fillna("")).groupby("source").section.value_counts(normalize=True)
@@ -74,4 +75,4 @@ ax2.set_xticks(xs + [xd], [str(w) for w in WS] + ["age\ndecay"])
 ax2.set_xlabel("weight of 2018–2024 links"); ax2.set_ylabel("accuracy on 2025 links")
 ax2.set_title("(b) Mixing in old data"); ax2.grid(alpha=.3); ax2.legend(loc="lower left", frameon=False)
 plt.tight_layout()
-plt.savefig("/mnt/project-files/report/figures/drift_fig.pdf"); plt.savefig("/mnt/project-files/report/figures/drift_fig.png", dpi=200)
+os.makedirs("figures", exist_ok=True); plt.savefig("figures/drift_fig.pdf")
