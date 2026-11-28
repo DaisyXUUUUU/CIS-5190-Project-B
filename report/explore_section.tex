@@ -14,16 +14,11 @@
 2021--2025, and news topics change every year. We asked two questions: how quickly does a model
 trained on older headlines lose accuracy on new ones, and how should older data be used?
 
-\paragraph{A dataset built for time.} Our training set (Section~\ref{sec:data}) cannot answer these questions
-cleanly. It covers only 2021--2025, its years are very uneven (2025 makes up about half), and
-the provided links have no date. We therefore scraped a \emph{separate} dataset with the same
-polite protocol: all 2018--2025 article sitemaps of both outlets (219 requests, 2\,s plus jitter
-apart), which yielded about 670{,}000 dated links. From these we drew 125 random links per
-outlet per month. The result is 24{,}000 links, 1{,}500 per outlet per year, so the year is
-independent of the label. Headlines use the same cleaning rule as in Section~\ref{sec:data}. To check the
-dates, we opened 100 random articles: their published year matched in 100/100 cases and the
-month in 99/100. This dataset is used only for this analysis and is included in our Hugging Face
-release.
+\paragraph{A dataset built for time.} Our training set has uneven years and undated provided
+links, so we scraped a separate dataset from the 2018--2025 sitemaps of both outlets, using the
+same protocol and cleaning rule (Section~\ref{sec:data}). It has 24{,}000 links: 125 per outlet
+per month, so the year is independent of the label. A check of 100 random articles confirmed
+the year of every sitemap date.
 
 \paragraph{Setup.} We split each year 80/20 (2{,}400 training and 600 test links) and trained
 TF-IDF (word 1--2-grams) with logistic regression. The model is simple and fast enough to
