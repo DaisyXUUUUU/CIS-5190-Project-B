@@ -1,0 +1,65 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+% ----- Copy from here into the report template -----
+\section{Exploratory Analysis: Does a Headline Classifier Go Stale?}\label{sec:explore}
+
+\paragraph{Question.} The leaderboard tests on recent news, while our training links span
+2021--2025, and news topics change every year. We asked two questions: how quickly does a model
+trained on older headlines lose accuracy on new ones, and how should older data be used?
+
+\paragraph{A dataset built for time.} Our training set (Section~\ref{sec:data}) cannot answer these questions
+cleanly. It covers only 2021--2025, its years are very uneven (2025 makes up about half), and
+the provided links have no date. We therefore scraped a \emph{separate} dataset with the same
+polite protocol: all 2018--2025 article sitemaps of both outlets (219 requests, 2\,s plus jitter
+apart), which yielded about 670{,}000 dated links. From these we drew 125 random links per
+outlet per month. The result is 24{,}000 links, 1{,}500 per outlet per year, so the year is
+independent of the label. Headlines use the same cleaning rule as in Section~\ref{sec:data}. To check the
+dates, we opened 100 random articles: their published year matched in 100/100 cases and the
+month in 99/100. This dataset is used only for this analysis and is included in our Hugging Face
+release.
+
+\paragraph{Setup.} We split each year 80/20 (2{,}400 training and 600 test links) and trained
+TF-IDF (word 1--2-grams) with logistic regression. The model is simple and fast enough to
+retrain many times. All numbers are averages over three random splits.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/drift_fig.pdf}
+  \caption{(a) Accuracy on 2025 links when training on a single year. Our 2025 test split is
+  shown as accuracy; the provided links, restricted to sections present in the drift dataset,
+  as balanced accuracy. (b) Accuracy on 2025 when a few new links are combined with all
+  2018--2024 links at a fixed weight, or at an age-based weight $0.7^{\,2025-\text{year}}$ (stars).}
+  \label{fig:drift}
+\end{figure}
+
+\paragraph{Finding 1: newer data beats more data.} Accuracy falls steadily with the gap between
+training and test years (Figure~\ref{fig:drift}a). Training and testing on the same year gives
+0.77 on average, compared with 0.64 across years. Models trained on 2018--2021 are close to
+chance on 2025 (0.49--0.55). Size does not make up for age: 7{,}200 links from 2018--2020 reach
+only 0.53 on 2025, while 2{,}400 links from 2025 reach 0.77. Testing on the provided links gives
+the same trend, about 0.5 for 2018--2021 training data versus 0.70 for 2024--2025.
+
+\paragraph{Finding 2: down-weight old data, don't discard it.} Whether old links help depends
+on how much new data is available (Figure~\ref{fig:drift}b). With only 300 links from 2025,
+adding the 2018--2024 links raises accuracy from 0.65 to 0.68, and to 0.73 with the age-based
+weight. With 2{,}400 new links, giving old links full weight lowers accuracy from 0.77 to 0.72.
+The age-based weight was never worse than using new data alone and helped most when new data
+was scarce. This supports the 0.3 weight we give 2021--2022 links in our leaderboard model
+(Section~\ref{sec:data}), and an age-based decay is a more principled version of it.
+
+\paragraph{Limitations.} We used a simple model; our pretrained RoBERTa model may be more robust
+to new vocabulary, so the size of the drop may differ. With 600 test links per year, gaps of
+about 2 points are within noise; for example, with 2{,}400 new links the age-based weight
+(0.778) is not clearly better than using new data alone (0.768). Sitemaps list only articles
+still online. The drift dataset also lacks NBC video and shopping links, which is why the check
+on the provided links uses matching sections only.
+% ----- Copy until here -----
+
+\end{document}

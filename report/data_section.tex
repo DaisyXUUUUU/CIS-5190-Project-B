@@ -1,0 +1,60 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\begin{document}
+
+% ----- Copy from here into the report template -----
+\section{Data Collection and Curation}\label{sec:data}
+
+\subsection{Data Sources and Collection Protocol}
+We combined the provided \texttt{url\_train.csv} (4{,}800 links) with links scraped from the
+XML sitemaps of both sites, the article lists they publish for search engines. One request
+returns hundreds to thousands of URLs with a date, so about 390 requests in three rounds were
+enough. Round~1 covered 2023--2025, round~2 the sitemaps round~1 had skipped (including
+2021--2022), and round~3 added more 2025 links. The scraper obeyed \texttt{robots.txt}, waited
+1.5\,s plus random jitter before every request, backed off on errors, and logged every request.
+
+\subsection{Cleaning and Preprocessing}
+Every link is reduced to the test-time input: keep only the last path segment, lowercase,
+split on hyphens, and drop tokens containing digits (e.g.\ \texttt{how-run-congress-if-you-re-broke-n945371} $\rightarrow$
+\texttt{how run congress if you re broke}). Labels come from the domain. We left
+the provided file unchanged. From the scraped links we dropped non-article pages, links with an
+empty cleaned headline (e.g.\ Fox video IDs), and duplicates of an existing URL or
+\emph{cleaned headline}, which kept 59{,}312 of 60{,}077. We kept stopwords because function
+words differ between the outlets (Section~\ref{sec:explore}). Links from 2021--2022 get sample
+weight $0.3$ because older news hurt cross-validated accuracy at full weight.
+
+\subsection{Train / Validation Split}
+Validation uses only provided links, which are closest to the test set. A link is held out
+when $\mathrm{MD5}(\text{url}) \bmod 5 = 0$ (942 links, fixed for all models). All scraped links are
+training data, and none duplicates a validation URL or headline.
+
+\subsection{Final Dataset}
+The dataset has 64{,}112 links, 49.4\% from Fox News (Table~\ref{tab:final}). It stores the raw
+URL, origin and date, and is available at \url{https://huggingface.co/datasets/XXX}. A separate,
+year-balanced dataset used only for the drift analysis is described in Section~\ref{sec:explore}.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lrrr}
+    \toprule
+    Split & Fox News & NBC News & Total \\
+    \midrule
+    Train      & 31{,}167 & 32{,}003 & 63{,}170 \\
+    Validation &      488 &      454 &      942 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Final dataset statistics. Train = 3{,}858 provided + 59{,}312 scraped links.}
+  \label{tab:final}
+\end{table}
+% ----- Copy until here -----
+
+% Stand-in label; delete once your exploratory section has \label{sec:explore}.
+\section{Exploratory Analysis}\label{sec:explore}
+
+\end{document}
