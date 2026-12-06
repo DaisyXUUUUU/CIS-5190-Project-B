@@ -51,7 +51,8 @@ python 4_train_roberta.py                 # GPU
 python 5_build_model.py
 ```
 
-Then run the course evaluator from this folder:
+Then run the course's local evaluator `eval_project_b.py` (provided with the assignment, not included here;
+put a copy in this folder):
 
 ```bash
 python eval_project_b.py --model flora_code/final_code/submission/model.py \
@@ -60,7 +61,7 @@ python eval_project_b.py --model flora_code/final_code/submission/model.py \
     --csv ziyue_code/data/url_train.csv
 ```
 
-The quick check that needs no GPU is V1 (about 10 seconds):
+The quick check that needs no GPU is V1 (about 10 seconds; the second command also uses `eval_project_b.py`):
 
 ```bash
 cd ziyue_code/model_v1_tfidf_lr && python train.py --cv && cd ../..
@@ -83,5 +84,3 @@ The drift notebook is `ziyue_code/drift/drift_analysis.ipynb` (run it from its o
 - `ziyue_code/data/train_full_v3.csv`: final training set, 64,112 links (provided + 59,312 scraped).
 - `ziyue_code/data/scraping/scraped*/`: raw scraper output and request logs.
 - `ziyue_code/drift/drift_dataset.csv`: 24,000 links used only for the drift analysis.
-
-`eval_project_b.py` is the course's local evaluator, included unchanged so the commands above work.
