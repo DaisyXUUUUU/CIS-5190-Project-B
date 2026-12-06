@@ -7,7 +7,7 @@ sublinear TF-IDF, logistic regression (C = 10), trained on the 4,800 provided li
 python train.py --cv            # 5-fold CV about 0.80, writes model.pt (16 MB)
 ```
 
-Then from the top folder:
+Then from the top folder, with the course evaluator `eval_project_b.py` (not included) copied there:
 
 ```bash
 python eval_project_b.py --model ziyue_code/model_v1_tfidf_lr/model.py \
