@@ -1,0 +1,13 @@
+# analysis, notebooks, linear models
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.2
+matplotlib>=3.7
+jupyter
+# models (inference needs torch only)
+torch>=2.1
+# fine-tuning the transformers (V5, V7) only
+transformers>=4.40
+safetensors
+huggingface_hub
