@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+.ipynb_checkpoints/
+.venv/
+*.pt
+zheng_code/figures/
+ziyue_code/drift/drift_raw/
+ziyue_code/model_v5/roberta_ft/
+ziyue_code/model_v5/*.npz
